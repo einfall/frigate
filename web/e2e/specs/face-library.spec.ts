@@ -583,6 +583,67 @@ test.describe("Face Library — mobile @high @mobile", () => {
   });
 });
 
+test.describe("Face Library recognition image deletion @high @mobile", () => {
+  test("deletes only the selected image from the recognition popup", async ({
+    frigateApp,
+  }) => {
+    const { page } = frigateApp;
+    const faces = groupedFacesMock();
+    const [first, second] = faces.train;
+    const deletedIds: string[][] = [];
+
+    await frigateApp.installDefaults({ faces });
+    await page.route("**/api/event_ids**", (route) =>
+      route.fulfill({ json: [GROUPED_EVENT] }),
+    );
+    await page.route("**/api/faces", (route) => route.fulfill({ json: faces }));
+    await page.route("**/api/faces/train/delete", (route) => {
+      const { ids } = route.request().postDataJSON() as { ids: string[] };
+      deletedIds.push(ids);
+      faces.train = faces.train.filter((filename) => !ids.includes(filename));
+      return route.fulfill({ json: { success: true } });
+    });
+
+    await frigateApp.goto("/faces");
+    await page
+      .locator('img[src*="clips/faces/train/"]')
+      .first()
+      .locator("xpath=..")
+      .click();
+
+    const deleteButton = (filename: string) =>
+      page
+        .locator(`img[src$="/${filename}"]`)
+        .last()
+        .locator("xpath=../..")
+        .getByRole("button", { name: "Delete Recognition Image" });
+    const confirmation = page.getByRole("alertdialog", {
+      name: "Delete Recognition Image",
+    });
+
+    await deleteButton(first).click();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).toBeHidden();
+    expect(deletedIds).toEqual([]);
+
+    await deleteButton(first).click();
+    await confirmation
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.locator(`img[src$="/${first}"]`)).toHaveCount(0);
+    expect(deletedIds).toEqual([[first]]);
+
+    await deleteButton(second).click();
+    await confirmation
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.locator(`img[src$="/${second}"]`)).toHaveCount(0);
+    expect(deletedIds).toEqual([[first], [second]]);
+    await waitForBodyInteractive(page);
+    await expect(await openLibraryDropdown(frigateApp)).toContainText("alice");
+  });
+});
+
 test.describe("Face Library without reference images @high @mobile", () => {
   test("shows unknown detected faces before a named collection exists", async ({
     frigateApp,

@@ -202,6 +202,7 @@ type GroupedClassificationCardProps = {
   objectType: string;
   noClassificationLabel?: string;
   detailContent?: React.ReactNode;
+  renderItemAction?: (data: ClassificationItemData) => React.ReactNode;
   onClick: (data: ClassificationItemData | undefined) => void;
   children?: (data: ClassificationItemData) => React.ReactNode;
 };
@@ -213,6 +214,7 @@ export function GroupedClassificationCard({
   i18nLibrary,
   noClassificationLabel = "details.none",
   detailContent,
+  renderItemAction,
   onClick,
   children,
 }: GroupedClassificationCardProps) {
@@ -483,7 +485,10 @@ export function GroupedClassificationCard({
               )}
             >
               {group.map((data: ClassificationItemData) => (
-                <div key={data.filename} className="aspect-square w-full">
+                <div
+                  key={data.filename}
+                  className="relative aspect-square w-full"
+                >
                   <ClassificationCard
                     data={data}
                     threshold={threshold}
@@ -494,6 +499,11 @@ export function GroupedClassificationCard({
                   >
                     {children?.(data)}
                   </ClassificationCard>
+                  {renderItemAction && (
+                    <div className="absolute left-1 top-1 z-10">
+                      {renderItemAction(data)}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

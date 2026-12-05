@@ -47,11 +47,13 @@
     "desc_one": "Are you sure you want to delete {{count}} face? This action cannot be undone.",
     "desc_other": "Are you sure you want to delete {{count}} faces? This action cannot be undone."
   },
+  "deleteFaceAttemptConfirmation": "Permanently remove this image from Recent Recognitions?",
   "renameFace": {
     "title": "Rename Face",
     "desc": "Enter a new name for {{name}}"
   },
   "button": {
+    "deleteFaceAttempt": "Delete Recognition Image",
     "deleteFaceAttempts": "Delete Faces",
     "addFace": "Add Face",
     "renameFace": "Rename Face",

@@ -190,6 +190,8 @@ export default function FaceLibrary() {
     name: string;
     ids: string[];
   } | null>(null);
+  const isSingleAttempt =
+    deleteDialogOpen?.name === "train" && deleteDialogOpen.ids.length === 1;
 
   const onDelete = useCallback(
     (name: string, ids: string[], isName: boolean = false) => {
@@ -348,15 +350,23 @@ export default function FaceLibrary() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("deleteFaceAttempts.title")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {isSingleAttempt
+                ? t("button.deleteFaceAttempt")
+                : t("deleteFaceAttempts.title")}
+            </AlertDialogTitle>
           </AlertDialogHeader>
           <AlertDialogDescription>
-            <Trans
-              ns="views/faceLibrary"
-              values={{ count: deleteDialogOpen?.ids.length }}
-            >
-              deleteFaceAttempts.desc
-            </Trans>
+            {isSingleAttempt ? (
+              t("deleteFaceAttemptConfirmation")
+            ) : (
+              <Trans
+                ns="views/faceLibrary"
+                values={{ count: deleteDialogOpen?.ids.length }}
+              >
+                deleteFaceAttempts.desc
+              </Trans>
+            )}
           </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel>
@@ -477,6 +487,9 @@ export default function FaceLibrary() {
             selectedFaces={selectedFaces}
             isLoading={faceData === undefined}
             onClickFaces={onClickFaces}
+            onDeleteAttempt={(filename) =>
+              setDeleteDialogOpen({ name: "train", ids: [filename] })
+            }
             onAddFace={() => setAddFace(true)}
             onRefresh={refreshFaces}
           />
@@ -696,6 +709,7 @@ type TrainingGridProps = {
   selectedFaces: string[];
   isLoading: boolean;
   onClickFaces: (images: string[], ctrl: boolean) => void;
+  onDeleteAttempt: (filename: string) => void;
   onAddFace: () => void;
   onRefresh: (
     data?:
@@ -715,6 +729,7 @@ function TrainingGrid({
   selectedFaces,
   isLoading,
   onClickFaces,
+  onDeleteAttempt,
   onAddFace,
   onRefresh,
 }: TrainingGridProps) {
@@ -814,6 +829,7 @@ function TrainingGrid({
               faceNames={faceNames}
               selectedFaces={selectedFaces}
               onClickFaces={onClickFaces}
+              onDeleteAttempt={onDeleteAttempt}
               onRefresh={onRefresh}
             />
           </div>
@@ -831,6 +847,7 @@ type FaceAttemptGroupProps = {
   faceNames: string[];
   selectedFaces: string[];
   onClickFaces: (image: string[], ctrl: boolean) => void;
+  onDeleteAttempt: (filename: string) => void;
   onRefresh: (
     data?:
       | FaceLibraryData
@@ -849,6 +866,7 @@ function FaceAttemptGroup({
   faceNames,
   selectedFaces,
   onClickFaces,
+  onDeleteAttempt,
   onRefresh,
 }: FaceAttemptGroupProps) {
   const { t } = useTranslation(["views/faceLibrary", "views/explore"]);
@@ -1014,6 +1032,23 @@ function FaceAttemptGroup({
           loading={eventLoading}
         />
       }
+      renderItemAction={(data) => (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="bg-black/50 text-white hover:bg-black/70 hover:text-white focus-visible:ring-white focus-visible:ring-offset-0"
+              aria-label={t("button.deleteFaceAttempt")}
+              onClick={() => onDeleteAttempt(data.filename)}
+            >
+              <LuTrash2 className="size-4" aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("button.deleteFaceAttempt")}</TooltipContent>
+        </Tooltip>
+      )}
       onClick={(data) => {
         if (data) {
           onClickFaces([data.filename], true);

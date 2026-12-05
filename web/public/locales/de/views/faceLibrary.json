@@ -39,6 +39,7 @@
   "button": {
     "addFace": "Gesicht hinzufügen",
     "uploadImage": "Bild hochladen",
+    "deleteFaceAttempt": "Erkennungsbild löschen",
     "deleteFaceAttempts": "Lösche Gesichter",
     "reprocessFace": "Gesichter erneut verarbeiten",
     "renameFace": "Gesicht umbenennen",
@@ -103,6 +104,7 @@
     "desc_one": "Bist du sicher, dass du {{count}} Gesicht löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
     "desc_other": "Bist du sicher, dass du {{count}} Gesichter löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden."
   },
+  "deleteFaceAttemptConfirmation": "Dieses Bild dauerhaft aus den neuesten Erkennungen entfernen?",
   "nofaces": "Keine Gesichter verfügbar",
   "pixels": "{{area}}px",
   "reclassifyFaceAs": "Gesicht neu klassifizieren als:",
