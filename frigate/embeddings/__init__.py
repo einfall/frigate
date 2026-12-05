@@ -6,8 +6,10 @@ import logging
 import os
 import sys
 import threading
+from contextlib import suppress
 from json.decoder import JSONDecodeError
 from multiprocessing.synchronize import Event as MpEvent
+from pathlib import Path
 from typing import Any
 
 import regex
@@ -21,7 +23,7 @@ from frigate.db.sqlitevecq import SqliteVecQueueDatabase
 from frigate.models import Event
 from frigate.util.builtin import serialize
 from frigate.util.classification import kickoff_model_training
-from frigate.util.path import safe_join
+from frigate.util.path import safe_join, sanitize_path_component
 from frigate.util.process import FrigateProcess
 
 from .maintainer import EmbeddingMaintainer
@@ -233,6 +235,88 @@ class EmbeddingsContext:
         self.requestor.send_data(
             EmbeddingsRequestEnum.clear_face_classifier.value, None
         )
+
+    def delete_face_attempt(
+        self,
+        filename: str,
+        *,
+        matching_collection: str | None = None,
+        selected_image: tuple[str, str] | None = None,
+    ) -> int:
+        """Delete an attempt and its exact or explicitly selected training copies."""
+        image_suffixes = {".webp", ".png", ".jpg", ".jpeg"}
+        root = Path(FACE_DIR).resolve()
+
+        def image_folder(name: str) -> Path:
+            if sanitize_path_component(name) != name or (root / name).is_symlink():
+                raise ValueError("Invalid face collection")
+            return root / name
+
+        def image_path(folder: Path, name: str) -> Path:
+            path = folder / name
+            if (
+                sanitize_path_component(name) != name
+                or path.suffix.lower() not in image_suffixes
+                or path.is_symlink()
+            ):
+                raise ValueError("Invalid face image")
+            return path
+
+        attempt = image_path(image_folder("train"), filename)
+        selected = None
+        if selected_image is not None:
+            collection_name, image_name = selected_image
+            if collection_name == "train":
+                raise ValueError("A named face collection is required")
+            selected = image_path(image_folder(collection_name), image_name)
+
+        copies: set[Path] = set()
+        if selected is not None:
+            copies.add(selected)
+        if matching_collection is not None:
+            if matching_collection == "train":
+                raise ValueError("A named face collection is required")
+            folder = image_folder(matching_collection)
+            # Training can rename the original. Compare bytes to avoid removing
+            # a different crop that was recognized under the same name.
+            with suppress(FileNotFoundError):
+                size = attempt.stat().st_size
+                contents = attempt.read_bytes()
+                for path in folder.iterdir():
+                    if (
+                        path.suffix.lower() not in image_suffixes
+                        or path.is_symlink()
+                        or not path.is_file()
+                    ):
+                        continue
+                    with suppress(FileNotFoundError):
+                        if (
+                            path.stat().st_size == size
+                            and path.read_bytes() == contents
+                        ):
+                            copies.add(path)
+
+        deleted = 0
+        try:
+            # Keep the attempt available for a retry if removing a copy fails.
+            for path in copies:
+                try:
+                    path.unlink()
+                except FileNotFoundError:
+                    continue
+                deleted += 1
+
+            for folder in {path.parent for path in copies}:
+                with suppress(FileNotFoundError):
+                    if not any(folder.iterdir()):
+                        folder.rmdir()
+
+            attempt.unlink(missing_ok=True)
+        finally:
+            if deleted:
+                self.clear_face_classifier()
+
+        return deleted
 
     def delete_face_ids(self, face: str, ids: list[str]) -> None:
         folder = safe_join(FACE_DIR, face)

@@ -48,6 +48,13 @@
     "desc_other": "Are you sure you want to delete {{count}} faces? This action cannot be undone."
   },
   "deleteFaceAttemptConfirmation": "Permanently remove this image from Recent Recognitions?",
+  "deleteTrainingCopy": {
+    "recognitionImage": "Recognition image",
+    "collection": "Also check training collection",
+    "attemptOnly": "Only remove the recognition image",
+    "description": "Exact copies in this collection will also be deleted. Select an image below if the training copy was cropped or saved separately.",
+    "image": "Training image {{number}}"
+  },
   "renameFace": {
     "title": "Rename Face",
     "desc": "Enter a new name for {{name}}"
@@ -80,6 +87,9 @@
       "addFaceLibrary": "{{name}} has successfully been added to the Face Library!",
       "deletedFace_one": "Successfully deleted {{count}} face.",
       "deletedFace_other": "Successfully deleted {{count}} faces.",
+      "deletedFaceAttemptWithTraining_one": "Recognition image and {{count}} training image deleted.",
+      "deletedFaceAttemptWithTraining_other": "Recognition image and {{count}} training images deleted.",
+      "deletedFaceAttemptWithoutCopy": "Recognition image deleted. No identical training copy was found.",
       "deletedName_zero": "Empty collection deleted successfully.",
       "deletedName_one": "{{count}} face has been successfully deleted.",
       "deletedName_other": "{{count}} faces have been successfully deleted.",

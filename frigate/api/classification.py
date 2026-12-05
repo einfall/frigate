@@ -23,6 +23,7 @@ from frigate.api.defs.request.classification_body import (
     RenameFaceBody,
 )
 from frigate.api.defs.response.classification_response import (
+    DeleteFaceImagesResponse,
     FaceRecognitionResponse,
     FacesResponse,
 )
@@ -440,12 +441,14 @@ def reclassify_face_image(request: Request, name: str, body: dict = None):
 
 @router.post(
     "/faces/{name}/delete",
-    response_model=GenericResponse,
+    response_model=DeleteFaceImagesResponse,
     dependencies=[Depends(require_role(["admin"]))],
     summary="Delete face images",
     description="""Deletes specific face images for a given face name. The image IDs must belong
     to the specified face folder. To delete an entire face folder, all image IDs in that
-    folder must be sent. Returns a success message or an error if face recognition is not enabled.""",
+    folder must be sent. For one image from Recent Recognitions, a named collection may be
+    searched for identical copies, and a specific training image may be selected for deletion.
+    Returns the number of additional collection images deleted.""",
 )
 def deregister_faces(request: Request, name: str, body: DeleteFaceImagesBody):
     if not request.app.frigate_config.face_recognition.enabled:
@@ -466,11 +469,44 @@ def deregister_faces(request: Request, name: str, body: DeleteFaceImagesBody):
     ]
 
     context: EmbeddingsContext = request.app.embeddings
+    if body.matching_collection is not None or body.collection_image is not None:
+        if sanitized_name != "train" or len(body.ids) != 1 or sanitized_ids != body.ids:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "success": False,
+                    "message": "Select one recognition image to delete with training images.",
+                },
+            )
+
+        training_image = body.collection_image
+        try:
+            deleted = context.delete_face_attempt(
+                sanitized_ids[0],
+                matching_collection=body.matching_collection,
+                selected_image=(
+                    (training_image.collection, training_image.filename)
+                    if training_image is not None
+                    else None
+                ),
+            )
+        except ValueError:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "success": False,
+                    "message": "Invalid training image selection.",
+                },
+            )
+
+        return DeleteFaceImagesResponse(
+            success=True,
+            message="Successfully deleted face images.",
+            deleted_collection_images=deleted,
+        )
+
     context.delete_face_ids(sanitized_name, sanitized_ids)
-    return JSONResponse(
-        content=({"success": True, "message": "Successfully deleted faces."}),
-        status_code=200,
-    )
+    return DeleteFaceImagesResponse(success=True, message="Successfully deleted faces.")
 
 
 @router.put(

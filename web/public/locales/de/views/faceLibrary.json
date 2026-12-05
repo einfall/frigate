@@ -67,6 +67,9 @@
       "uploadedImage": "Das Bild wurde erfolgreich hochgeladen.",
       "deletedFace_one": "Erfolgreich {{count}} Gesicht gelöscht.",
       "deletedFace_other": "Erfolgreich {{count}} Gesichter gelöscht.",
+      "deletedFaceAttemptWithTraining_one": "Erkennungsbild und {{count}} Trainingsbild gelöscht.",
+      "deletedFaceAttemptWithTraining_other": "Erkennungsbild und {{count}} Trainingsbilder gelöscht.",
+      "deletedFaceAttemptWithoutCopy": "Erkennungsbild gelöscht. In der Sammlung wurde keine identische Kopie gefunden.",
       "deletedName_one": "{{count}} Gesicht wurde erfolgreich gelöscht.",
       "deletedName_other": "{{count}} Gesichter wurden erfolgreich gelöscht.",
       "addFaceLibrary": "{{name}} wurde erfolgreich in die Gesichtsbibliothek aufgenommen!",
@@ -105,6 +108,13 @@
     "desc_other": "Bist du sicher, dass du {{count}} Gesichter löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden."
   },
   "deleteFaceAttemptConfirmation": "Dieses Bild dauerhaft aus den neuesten Erkennungen entfernen?",
+  "deleteTrainingCopy": {
+    "recognitionImage": "Erkennungsbild",
+    "collection": "Auch Trainingssammlung prüfen",
+    "attemptOnly": "Nur das Erkennungsbild löschen",
+    "description": "Identische Kopien in dieser Sammlung werden mitgelöscht. Wähle unten das passende Trainingsbild aus, falls es zugeschnitten oder separat gespeichert wurde.",
+    "image": "Trainingsbild {{number}}"
+  },
   "nofaces": "Keine Gesichter verfügbar",
   "pixels": "{{area}}px",
   "reclassifyFaceAs": "Gesicht neu klassifizieren als:",

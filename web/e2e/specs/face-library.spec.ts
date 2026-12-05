@@ -584,24 +584,36 @@ test.describe("Face Library — mobile @high @mobile", () => {
 });
 
 test.describe("Face Library recognition image deletion @high @mobile", () => {
-  test("deletes only the selected image from the recognition popup", async ({
+  test("can delete a selected training image with one recognition image", async ({
     frigateApp,
   }) => {
     const { page } = frigateApp;
     const faces = groupedFacesMock();
     const [first, second] = faces.train;
-    const deletedIds: string[][] = [];
+    const deletes: unknown[] = [];
+    const [trainingCopy, otherTrainingImage] = faces.alice;
 
     await frigateApp.installDefaults({ faces });
     await page.route("**/api/event_ids**", (route) =>
-      route.fulfill({ json: [GROUPED_EVENT] }),
+      route.fulfill({ json: [{ ...GROUPED_EVENT, sub_label: "alice" }] }),
     );
     await page.route("**/api/faces", (route) => route.fulfill({ json: faces }));
     await page.route("**/api/faces/train/delete", (route) => {
-      const { ids } = route.request().postDataJSON() as { ids: string[] };
-      deletedIds.push(ids);
+      const body = route.request().postDataJSON() as {
+        ids: string[];
+        collection_image?: { filename: string };
+      };
+      deletes.push(body);
+      const { ids, collection_image: selection } = body;
       faces.train = faces.train.filter((filename) => !ids.includes(filename));
-      return route.fulfill({ json: { success: true } });
+      if (selection) {
+        faces.alice = faces.alice.filter(
+          (filename) => filename !== selection.filename,
+        );
+      }
+      return route.fulfill({
+        json: { success: true, deleted_collection_images: selection ? 1 : 0 },
+      });
     });
 
     await frigateApp.goto("/faces");
@@ -622,25 +634,58 @@ test.describe("Face Library recognition image deletion @high @mobile", () => {
     });
 
     await deleteButton(first).click();
+    const collection = confirmation.getByLabel(
+      "Also check training collection",
+    );
+    await expect(
+      confirmation.getByRole("img", { name: "Recognition image" }),
+    ).toHaveAttribute(
+      "src",
+      `${new URL(page.url()).origin}/clips/faces/train/${first}`,
+    );
+    await expect(collection).toHaveValue("alice");
+    await confirmation
+      .getByRole("button", { name: "Training image 1" })
+      .click();
     await confirmation.getByRole("button", { name: "Cancel" }).click();
     await expect(confirmation).toBeHidden();
-    expect(deletedIds).toEqual([]);
+    expect(deletes).toEqual([]);
 
     await deleteButton(first).click();
+    const trainingImage = confirmation.getByRole("button", {
+      name: "Training image 1",
+    });
+    await expect(trainingImage).toHaveAttribute("aria-pressed", "false");
+    await trainingImage.click();
     await confirmation
       .getByRole("button", { name: "Delete", exact: true })
       .click();
     await expect(page.locator(`img[src$="/${first}"]`)).toHaveCount(0);
-    expect(deletedIds).toEqual([[first]]);
+    expect(deletes).toEqual([
+      {
+        ids: [first],
+        matching_collection: "alice",
+        collection_image: { collection: "alice", filename: trainingCopy },
+      },
+    ]);
+    await expect(
+      page.getByText("Recognition image and 1 training image deleted.").first(),
+    ).toBeVisible();
 
     await deleteButton(second).click();
+    await collection.selectOption("");
     await confirmation
       .getByRole("button", { name: "Delete", exact: true })
       .click();
     await expect(page.locator(`img[src$="/${second}"]`)).toHaveCount(0);
-    expect(deletedIds).toEqual([[first], [second]]);
+    expect(deletes[1]).toEqual({ ids: [second] });
     await waitForBodyInteractive(page);
-    await expect(await openLibraryDropdown(frigateApp)).toContainText("alice");
+    const menu = await openLibraryDropdown(frigateApp);
+    await menu.getByText(/^alice\s*\(\s*1\s*\)$/i).click();
+    await expect(
+      page.locator(`img[src$="/${otherTrainingImage}"]`),
+    ).toBeVisible();
+    await expect(page.locator(`img[src$="/${trainingCopy}"]`)).toHaveCount(0);
   });
 });
 

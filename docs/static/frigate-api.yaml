@@ -1276,7 +1276,9 @@ paths:
 
         Deletes specific face images for a given face name. The image IDs must belong
             to the specified face folder. To delete an entire face folder, all image IDs in that
-            folder must be sent. Returns a success message or an error if face recognition is not enabled.
+            folder must be sent. For one image from Recent Recognitions, a named collection may be
+            searched for identical copies, and a specific training image may be selected for deletion.
+            Returns the number of additional collection images deleted.
       operationId: deregister_faces_faces__name__delete_post
       parameters:
         - name: name
@@ -1297,7 +1299,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DeleteFaceImagesResponse'
         '422':
           description: Validation Error
           content:
@@ -7707,10 +7709,39 @@ components:
           type: array
           title: Ids
           description: List of image filenames to delete from the face folder
+        matching_collection:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Matching Collection
+          description: Also delete identical copies in this named collection
+        collection_image:
+          anyOf:
+            - $ref: '#/components/schemas/FaceCollectionImage'
+            - type: 'null'
+          description: Also delete this explicitly selected collection image
       type: object
       required:
         - ids
       title: DeleteFaceImagesBody
+    DeleteFaceImagesResponse:
+      properties:
+        success:
+          type: boolean
+          title: Success
+        message:
+          type: string
+          title: Message
+        deleted_collection_images:
+          type: integer
+          title: Deleted Collection Images
+          description: Number of additional collection images deleted
+          default: 0
+      type: object
+      required:
+        - success
+        - message
+      title: DeleteFaceImagesResponse
     EventCreateResponse:
       properties:
         success:
@@ -8295,6 +8326,21 @@ components:
         - jpg
         - jpeg
       title: Extension
+    FaceCollectionImage:
+      properties:
+        collection:
+          type: string
+          title: Collection
+          description: Named face collection
+        filename:
+          type: string
+          title: Filename
+          description: Image filename in the collection
+      type: object
+      required:
+        - collection
+        - filename
+      title: FaceCollectionImage
     FaceRecognitionResponse:
       properties:
         success:

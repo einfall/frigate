@@ -1,5 +1,13 @@
 from pydantic import BaseModel, Field, RootModel
 
+from frigate.api.defs.response.generic_response import GenericResponse
+
+
+class DeleteFaceImagesResponse(GenericResponse):
+    deleted_collection_images: int = Field(
+        default=0, description="Number of additional collection images deleted"
+    )
+
 
 class FacesResponse(RootModel[dict[str, list[str]]]):
     """Response model for the get_faces endpoint.

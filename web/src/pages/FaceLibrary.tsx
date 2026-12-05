@@ -1,3 +1,4 @@
+import { baseUrl } from "@/api/baseUrl";
 import AddFaceIcon from "@/components/icons/AddFaceIcon";
 import FaceEventVideo from "@/components/player/FaceEventVideo";
 import ActivityIndicator from "@/components/indicators/activity-indicator";
@@ -190,6 +191,9 @@ export default function FaceLibrary() {
     name: string;
     ids: string[];
   } | null>(null);
+  const [deleteCollection, setDeleteCollection] = useState("");
+  const [deleteCollectionImage, setDeleteCollectionImage] = useState<string>();
+  const [isDeleting, setIsDeleting] = useState(false);
   const isSingleAttempt =
     deleteDialogOpen?.name === "train" && deleteDialogOpen.ids.length === 1;
 
@@ -243,6 +247,67 @@ export default function FaceLibrary() {
     },
     [faceImages, refreshFaces, setPageToggle, t],
   );
+
+  const openAttemptDelete = (filename: string, recognitionName: string) => {
+    const normalizedMatches = faces.filter(
+      (name) => name.replaceAll("-", "_") === recognitionName,
+    );
+    const suggestedCollection =
+      faces.find((name) => name === recognitionName) ||
+      (normalizedMatches.length === 1 ? normalizedMatches[0] : "");
+    setDeleteCollection(suggestedCollection);
+    setDeleteCollectionImage(undefined);
+    setDeleteDialogOpen({
+      name: "train",
+      ids: [filename],
+    });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteDialogOpen || isDeleting) return;
+
+    const { name, ids } = deleteDialogOpen;
+    if (!isSingleAttempt || !deleteCollection) {
+      onDelete(name, ids);
+      setDeleteDialogOpen(null);
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const { data } = await axios.post<{ deleted_collection_images: number }>(
+        "/faces/train/delete",
+        {
+          ids,
+          matching_collection: deleteCollection,
+          collection_image: deleteCollectionImage
+            ? { collection: deleteCollection, filename: deleteCollectionImage }
+            : undefined,
+        },
+      );
+      setDeleteDialogOpen(null);
+      setSelectedFaces([]);
+      refreshFaces();
+      const count = data.deleted_collection_images;
+      toast.success(
+        count
+          ? t("toast.success.deletedFaceAttemptWithTraining", { count })
+          : t("toast.success.deletedFaceAttemptWithoutCopy"),
+        { position: "top-center" },
+      );
+    } catch (error) {
+      const errorMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message ||
+          error.response?.data?.detail ||
+          error.message
+        : String(error);
+      toast.error(t("toast.error.deleteFaceFailed", { errorMessage }), {
+        position: "top-center",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const onRename = useCallback(
     (oldName: string, newName: string) => {
@@ -346,9 +411,11 @@ export default function FaceLibrary() {
 
       <AlertDialog
         open={!!deleteDialogOpen}
-        onOpenChange={() => setDeleteDialogOpen(null)}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setDeleteDialogOpen(null);
+        }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {isSingleAttempt
@@ -368,17 +435,87 @@ export default function FaceLibrary() {
               </Trans>
             )}
           </AlertDialogDescription>
+          {isSingleAttempt && faces.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <img
+                  alt={t("deleteTrainingCopy.recognitionImage")}
+                  className="size-16 rounded-md bg-muted object-contain"
+                  src={`${baseUrl}clips/faces/train/${encodeURIComponent(deleteDialogOpen.ids[0])}`}
+                />
+                <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
+                  {t("deleteTrainingCopy.collection")}
+                  <select
+                    className="rounded-md border border-input bg-background p-2 text-sm"
+                    disabled={isDeleting}
+                    value={deleteCollection}
+                    onChange={(event) => {
+                      setDeleteCollection(event.target.value);
+                      setDeleteCollectionImage(undefined);
+                    }}
+                  >
+                    <option value="">
+                      {t("deleteTrainingCopy.attemptOnly")}
+                    </option>
+                    {faces.map((face) => (
+                      <option key={face} value={face}>
+                        {face}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {deleteCollection && (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {t("deleteTrainingCopy.description")}
+                  </p>
+                  <div className="grid max-h-52 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
+                    {faceData?.[deleteCollection]?.map((filename, index) => {
+                      const selected = deleteCollectionImage === filename;
+                      return (
+                        <button
+                          key={filename}
+                          type="button"
+                          aria-label={t("deleteTrainingCopy.image", {
+                            number: index + 1,
+                          })}
+                          aria-pressed={selected}
+                          disabled={isDeleting}
+                          className={cn(
+                            "overflow-hidden rounded-md border-2 border-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+                            selected && "border-selected ring-2 ring-selected",
+                          )}
+                          onClick={() =>
+                            setDeleteCollectionImage(
+                              selected ? undefined : filename,
+                            )
+                          }
+                        >
+                          <img
+                            alt=""
+                            className="aspect-square w-full object-contain"
+                            loading="lazy"
+                            src={`${baseUrl}clips/faces/${encodeURIComponent(deleteCollection)}/${encodeURIComponent(filename)}`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <AlertDialogFooter>
-            <AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>
               {t("button.cancel", { ns: "common" })}
             </AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
-              onClick={() => {
-                if (deleteDialogOpen) {
-                  onDelete(deleteDialogOpen.name, deleteDialogOpen.ids);
-                  setDeleteDialogOpen(null);
-                }
+              disabled={isDeleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDelete();
               }}
             >
               {t("button.delete", { ns: "common" })}
@@ -448,9 +585,11 @@ export default function FaceLibrary() {
             </div>
             <Button
               className="flex gap-2"
-              onClick={() =>
-                setDeleteDialogOpen({ name: pageToggle, ids: selectedFaces })
-              }
+              onClick={() => {
+                setDeleteCollection("");
+                setDeleteCollectionImage(undefined);
+                setDeleteDialogOpen({ name: pageToggle, ids: selectedFaces });
+              }}
             >
               <LuTrash2 className="size-7 rounded-md p-1 text-secondary-foreground" />
               {isDesktop && t("button.deleteFaceAttempts")}
@@ -487,9 +626,7 @@ export default function FaceLibrary() {
             selectedFaces={selectedFaces}
             isLoading={faceData === undefined}
             onClickFaces={onClickFaces}
-            onDeleteAttempt={(filename) =>
-              setDeleteDialogOpen({ name: "train", ids: [filename] })
-            }
+            onDeleteAttempt={openAttemptDelete}
             onAddFace={() => setAddFace(true)}
             onRefresh={refreshFaces}
           />
@@ -709,7 +846,7 @@ type TrainingGridProps = {
   selectedFaces: string[];
   isLoading: boolean;
   onClickFaces: (images: string[], ctrl: boolean) => void;
-  onDeleteAttempt: (filename: string) => void;
+  onDeleteAttempt: (filename: string, recognitionName: string) => void;
   onAddFace: () => void;
   onRefresh: (
     data?:
@@ -847,7 +984,7 @@ type FaceAttemptGroupProps = {
   faceNames: string[];
   selectedFaces: string[];
   onClickFaces: (image: string[], ctrl: boolean) => void;
-  onDeleteAttempt: (filename: string) => void;
+  onDeleteAttempt: (filename: string, recognitionName: string) => void;
   onRefresh: (
     data?:
       | FaceLibraryData
@@ -1041,7 +1178,12 @@ function FaceAttemptGroup({
               size="xs"
               className="bg-black/50 text-white hover:bg-black/70 hover:text-white focus-visible:ring-white focus-visible:ring-offset-0"
               aria-label={t("button.deleteFaceAttempt")}
-              onClick={() => onDeleteAttempt(data.filename)}
+              onClick={() =>
+                onDeleteAttempt(
+                  data.filename,
+                  data.name === "unknown" ? event?.sub_label || "" : data.name,
+                )
+              }
             >
               <LuTrash2 className="size-4" aria-hidden="true" />
             </Button>
